@@ -91742,19 +91742,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Never lose track of your agents while scrolling TikTok."
+            "value": "The mini status bar cycles through working agents on your paired desktops. The session's ⋯ menu opens Picture in Picture at any time."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "妈妈再也不用担心刷抖音忘记 agent 状态了"
+            "value": "迷你状态条会轮流显示已配对桌面上正在工作的智能体。会话的 ⋯ 菜单可随时打开画中画。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "媽媽再也不用擔心刷抖音忘記 agent 狀態了"
+            "value": "迷你狀態列會輪流顯示已配對桌面上正在工作的代理。工作階段的 ⋯ 選單可隨時開啟子母畫面。"
           }
         }
       }

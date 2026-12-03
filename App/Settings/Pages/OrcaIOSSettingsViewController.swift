@@ -52,7 +52,7 @@ final class OrcaIOSSettingsViewController: SettingsPageViewController {
         header: String(localized: "orcaios.settings.pipHeading", defaultValue: "PICTURE IN PICTURE"),
         footer: String(
           localized: "orcaios.settings.pipFooter",
-          defaultValue: "Never lose track of your agents while scrolling TikTok."),
+          defaultValue: "The mini status bar cycles through working agents on your paired desktops. The session's ⋯ menu opens Picture in Picture at any time."),
         rows: [
           .toggle(
             title: String(localized: "orcaios.pip.onLeave", defaultValue: "Picture in Picture on leaving"),

@@ -134,7 +134,7 @@
       "settings": {
         "title": "Orca iOS",
         "pipHeading": "PICTURE IN PICTURE",
-        "pipFooter": "Never lose track of your agents while scrolling TikTok.",
+        "pipFooter": "The mini status bar cycles through working agents on your paired desktops. The session's ⋯ menu opens Picture in Picture at any time.",
         "activityHeading": "LIVE ACTIVITIES",
         "activityFooter": "A working agent shows on the Lock Screen and in the Dynamic Island until it stops.",
         "activityToggle": "Show working agents",
@@ -326,7 +326,7 @@
       "settings": {
         "title": "Orca iOS",
         "pipHeading": "画中画",
-        "pipFooter": "妈妈再也不用担心刷抖音忘记 agent 状态了",
+        "pipFooter": "迷你状态条会轮流显示已配对桌面上正在工作的智能体。会话的 ⋯ 菜单可随时打开画中画。",
         "activityHeading": "实时活动",
         "activityFooter": "智能体工作时显示在锁定屏幕和灵动岛上，停下后消失。",
         "activityToggle": "显示工作中的智能体",
@@ -539,7 +539,7 @@
       "settings": {
         "title": "Orca iOS",
         "pipHeading": "子母畫面",
-        "pipFooter": "媽媽再也不用擔心刷抖音忘記 agent 狀態了",
+        "pipFooter": "迷你狀態列會輪流顯示已配對桌面上正在工作的代理。工作階段的 ⋯ 選單可隨時開啟子母畫面。",
         "activityHeading": "即時動態",
         "activityFooter": "代理工作時顯示在鎖定畫面和動態島上，停下後消失。",
         "activityToggle": "顯示工作中的代理",
