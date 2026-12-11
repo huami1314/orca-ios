@@ -39,6 +39,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
     guard let scene = scene as? UIWindowScene else { return }
     let window = UIWindow(windowScene: scene)
+    #if DEBUG && targetEnvironment(simulator)
+    if ProcessInfo.processInfo.arguments.contains("--preview-bot-group"), let room = BotGroupPreview.make() {
+      window.rootViewController = UINavigationController(rootViewController: room)
+      window.tintColor = Palette.accentBlue
+      window.makeKeyAndVisible()
+      self.window = window
+      return
+    }
+    #endif
     window.rootViewController = HomeTabController()
     window.backgroundColor = Palette.bgBase
     window.tintColor = Palette.accentBlue
@@ -71,6 +80,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
   /// Keeps the connections a little after leaving, so Live Activities get the agent's next steps.
   func sceneDidEnterBackground(_ scene: UIScene) {
+    AppModel.shared.setBotGroupsForeground(false)
     background = UIApplication.shared.beginBackgroundTask(withName: "orca.liveActivities") { [weak self] in
       guard let self else { return }
       UIApplication.shared.endBackgroundTask(self.background)
@@ -96,6 +106,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
   func sceneDidBecomeActive(_ scene: UIScene) {
     PiPCenter.shared.appBecameActive()
+    AppModel.shared.setBotGroupsForeground(true)
     AppModel.shared.nudgeAll()
   }
 
