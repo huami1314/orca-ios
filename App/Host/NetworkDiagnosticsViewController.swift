@@ -356,6 +356,7 @@ final class NetworkDiagnosticsViewController: UIViewController {
     case .connected: String(localized: "diagnostics.connectionDiagnosticsView.connected", defaultValue: "connected")
     case .disconnected: String(localized: "diagnostics.connectionDiagnosticsView.disconnected", defaultValue: "disconnected")
     case .reconnecting: String(localized: "diagnostics.connectionDiagnosticsView.reconnecting", defaultValue: "reconnecting")
+    case .relayUnavailable: String(localized: "host.edit.relayUnavailable", defaultValue: "Relay unavailable")
     case .authFailed: String(localized: "diagnostics.connectionDiagnosticsView.authFailed", defaultValue: "auth-failed")
     }
   }

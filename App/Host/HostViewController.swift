@@ -492,7 +492,7 @@ final class HostViewController: UIViewController {
           options: .displayInline,
           children: [
             item(String(localized: "hostScreen.hostScreenHeader.reconnect", defaultValue: "Reconnect"), .refreshCw, needsConnection: false) {
-              $0.session.nudge()
+              $0.session.nudge(retryRelay: true)
             }
           ]))
     }

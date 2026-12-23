@@ -86611,6 +86611,75 @@
         }
       }
     },
+    "host.edit.automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
+        }
+      }
+    },
+    "host.edit.automaticHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try direct first at launch. When reconnecting, try the last successful route first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动时先尝试直连。断线重连时优先使用上次成功的线路。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟動時先嘗試直連。斷線重連時優先使用上次成功的連線方式。"
+          }
+        }
+      }
+    },
+    "host.edit.connectionMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接方式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線方式"
+          }
+        }
+      }
+    },
     "host.edit.connectionPreview": {
       "extractionState": "manual",
       "localizations": {
@@ -86772,6 +86841,29 @@
         }
       }
     },
+    "host.edit.noRelayCredential": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This host has no valid Relay credential. Choose Automatic or Prefer Relay to allow a direct connection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此主机暂无有效的 Relay 凭据。选择「自动」或「Relay 优先」可尝试直连。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此主機暫無有效的 Relay 憑證。選擇「自動」或「Relay 優先」可嘗試直連。"
+          }
+        }
+      }
+    },
     "host.edit.orcaVersion": {
       "extractionState": "manual",
       "localizations": {
@@ -86785,6 +86877,121 @@
           "stringUnit": {
             "state": "translated",
             "value": "Orca 版本"
+          }
+        }
+      }
+    },
+    "host.edit.relayOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅使用 Relay"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅使用 Relay"
+          }
+        }
+      }
+    },
+    "host.edit.relayOnlyHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never try the direct address. If Relay is unavailable, this host stays offline."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终跳过直连地址。Relay 不可用时，此主机将保持离线。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一律略過直連位址。Relay 無法使用時，此主機將保持離線。"
+          }
+        }
+      }
+    },
+    "host.edit.relayPreferred": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer Relay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay 优先"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay 優先"
+          }
+        }
+      }
+    },
+    "host.edit.relayPreferredHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Relay first every time. If it fails, try the direct address."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次先通过 Relay 连接，失败后再尝试直连。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次先透過 Relay 連線，失敗後再嘗試直連。"
+          }
+        }
+      }
+    },
+    "host.edit.relayUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay 不可用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relay 無法使用"
           }
         }
       }

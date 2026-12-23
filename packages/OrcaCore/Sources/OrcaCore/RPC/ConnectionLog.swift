@@ -91,6 +91,11 @@ public struct ConnectionDiagnosis: Sendable, Equatable {
   public static func diagnose(
     endpoint: String, state: ConnectionState, path: ConnectionLogEntry.Path?, entries: [ConnectionLogEntry]
   ) -> ConnectionDiagnosis {
+    if state == .relayUnavailable {
+      return .init(
+        likelyCause: "Relay only is selected but no usable Relay credential remains.",
+        nextStep: "Retry with Reconnect or choose Automatic in Edit host to allow a direct connection.")
+    }
     if state == .connected {
       let via = path.map { " via \(Self.name(of: $0))" } ?? ""
       return .init(likelyCause: "Connection is healthy\(via).", nextStep: "No action needed.")
@@ -139,7 +144,7 @@ public struct ConnectionDiagnosis: Sendable, Equatable {
       case 4401?:
         return .init(
           likelyCause: "Relay refused this device’s relay credential (close code 4401).",
-          nextStep: "Re-pair this phone with the desktop.")
+          nextStep: "Tap Reconnect to retry Relay or allow a direct connection in Edit host.")
       case 1006?:
         return .init(
           likelyCause: "The phone could not reach the Relay cell (transport close 1006).",
@@ -229,6 +234,7 @@ extension ConnectionState {
     case .handshaking: "handshaking"
     case .connected: "connected"
     case .reconnecting: "reconnecting"
+    case .relayUnavailable: "relay-unavailable"
     case .authFailed: "auth-failed"
     }
   }

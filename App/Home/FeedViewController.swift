@@ -47,8 +47,24 @@ final class FeedViewController: UIViewController {
   override func updateProperties() {
     super.updateProperties()
     let hosts = model.orderedHosts
-    empty.isHidden = !model.loaded || !hosts.isEmpty
+    let readFailed = model.credentialsUnavailable && hosts.isEmpty
+    empty.isHidden = !model.loaded || readFailed || !hosts.isEmpty
     collection.isHidden = hosts.isEmpty
+    // Do not offer to pair again when the saved list is merely unavailable.
+    if readFailed {
+      var configuration = UIContentUnavailableConfiguration.empty()
+      configuration.text = String(
+        localized: "settings.notificationDisplayTest.loadFailed", defaultValue: "Could not load paired desktops.")
+      var retry = UIButton.Configuration.gray()
+      retry.title = String(localized: "common.retry", defaultValue: "Retry")
+      configuration.button = retry
+      configuration.buttonProperties.primaryAction = UIAction { [weak self] _ in
+        Task { await self?.model.load() }
+      }
+      contentUnavailableConfiguration = configuration
+    } else if contentUnavailableConfiguration != nil {
+      contentUnavailableConfiguration = nil
+    }
     var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
     // Work in progress leads, newest first; a bot's home is in its own row below.
     var working: [(Item, Double)] = []
@@ -254,7 +270,9 @@ extension FeedViewController: UICollectionViewDelegate {
       let reconnect = UIAction(
         title: String(localized: "hostScreen.hostListActionSheetActions.reconnect", defaultValue: "Reconnect"),
         image: UIImage(systemName: "arrow.clockwise")
-      ) { _ in self?.model.session(for: id)?.nudge() }
+      ) { _ in
+        self?.model.session(for: id)?.nudge(retryRelay: true)
+      }
       let remove = UIAction(
         title: String(localized: "common.remove", defaultValue: "Remove"),
         image: UIImage(systemName: "trash"), attributes: .destructive

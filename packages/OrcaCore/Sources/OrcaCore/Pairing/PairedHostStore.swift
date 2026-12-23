@@ -14,6 +14,14 @@ public struct PairedHost: Sendable, Equatable, Codable, Identifiable {
   /// Set when the desktop serves this phone through Orca's relay as well.
   public var relay: RelayEndpoint?
   public var relayCredentials: RelayCredentialBundle?
+  // Older Keychain entries omit this field. An unknown choice must not break the entire host list.
+  private var savedConnectionMode: String?
+
+  /// The routing policy for this pairing only. Automatic keeps the last successful path in memory.
+  public var connectionMode: HostConnectionMode {
+    get { savedConnectionMode.flatMap(HostConnectionMode.init(rawValue:)) ?? .automatic }
+    set { savedConnectionMode = newValue == .automatic ? nil : newValue.rawValue }
+  }
 
   public init(id: UUID = UUID(), name: String, offer: PairingOffer, pairedAt: Date = Date()) {
     self.id = id
@@ -26,6 +34,7 @@ public struct PairedHost: Sendable, Equatable, Codable, Identifiable {
 
   public var connectionConfiguration: OrcaConnection.Configuration {
     var configuration = OrcaConnection.Configuration(endpoint: endpoint, deviceToken: deviceToken, hostPublicKeyB64: publicKeyB64)
+    configuration.connectionMode = connectionMode
     if let relay, let relayCredentials {
       configuration.relay = relay
       configuration.relayCredential = .resume(relayCredentials)
@@ -35,6 +44,14 @@ public struct PairedHost: Sendable, Equatable, Codable, Identifiable {
 
   public var hasRelay: Bool {
     relay != nil && relayCredentials != nil
+  }
+
+  /// Local eligibility only. The relay still has to accept the credential when dialled.
+  public var hasUsableRelay: Bool {
+    guard relay != nil, let relayCredentials else {
+      return false
+    }
+    return !relayCredentials.usable(nowMs: Date().timeIntervalSince1970 * 1000).isEmpty
   }
 }
 
@@ -128,6 +145,33 @@ public actor PairedHostStore {
     hosts[index] = host
     try save(hosts)
     return hosts
+  }
+
+  /// Merge only editable fields. The relay may have rotated credentials while the editor was open.
+  @discardableResult
+  public func updateSettings(_ edited: PairedHost) throws -> [PairedHost] {
+    let current = try hosts()
+    guard var saved = current.first(where: { $0.id == edited.id }) else {
+      return current
+    }
+    saved.personalName = edited.personalName
+    saved.endpoint = edited.endpoint
+    saved.connectionMode = edited.connectionMode
+    return try update(saved)
+  }
+
+  /// Read and write in the same actor turn so a relay refresh cannot undo an edit or restore a removed host.
+  @discardableResult
+  public func updateRelay(
+    for id: PairedHost.ID, endpoint: RelayEndpoint, credentials: RelayCredentialBundle
+  ) throws -> [PairedHost] {
+    let current = try hosts()
+    guard var saved = current.first(where: { $0.id == id }) else {
+      return current
+    }
+    saved.relay = endpoint
+    saved.relayCredentials = credentials
+    return try update(saved)
   }
 
   @discardableResult

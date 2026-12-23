@@ -14,6 +14,7 @@ import Testing
     let saved = #"[{"id":"7C5A1E6E-0C2B-4C7E-9F55-3A1E0D3B7E10","name":"Desktop","endpoint":"ws://10.0.0.2:6768","deviceToken":"t","publicKeyB64":"k","pairedAt":0}]"#
     let hosts = try JSONDecoder().decode([PairedHost].self, from: Data(saved.utf8))
     #expect(hosts.first?.personalName == nil)
+    #expect(hosts.first?.connectionMode == .automatic)
   }
 }
 

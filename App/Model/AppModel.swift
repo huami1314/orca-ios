@@ -10,11 +10,12 @@ final class AppModel {
 
   private(set) var hosts: [PairedHost] = []
   private(set) var sessions: [PairedHost.ID: HostSession] = [:]
-  /// False until the Keychain has been read, so Feed can show its title instead of a flash of the pairing guide.
+  /// False until the initial Keychain read finishes. A failed read is distinct from an empty list.
   private(set) var loaded = false
   /// Set when the Keychain could not be read (a locked phone right after a restart).
   private(set) var credentialsUnavailable = false
 
+  @ObservationIgnored private var loadingHosts = false
   @ObservationIgnored private let store = PairedHostStore()
   /// One identity for this install, as the official app's device id.
   @ObservationIgnored let clientId: String = {
@@ -28,7 +29,12 @@ final class AppModel {
   private init() {}
 
   func load() async {
-    guard !loaded else { return }
+    // Foreground and manual retries can overlap. Only a failed load should read the list again.
+    guard !loadingHosts, !loaded || credentialsUnavailable else {
+      return
+    }
+    loadingHosts = true
+    defer { loadingHosts = false }
     do {
       hosts = try await store.hosts()
       credentialsUnavailable = false
@@ -69,26 +75,35 @@ final class AppModel {
     PersistedConnectionLog.shared.discard(hostId: id.uuidString)
   }
 
-  /// Edit host: saves the phone's name and address for a desktop; its session redials a new address.
+  /// Save edits before changing the live connection. Relay credentials belong to the connection.
   func update(_ host: PairedHost) async throws {
-    hosts = try await store.update(host)
-    sessions[host.id]?.update(host)
+    hosts = try await store.updateSettings(host)
+    if let saved = hosts.first(where: { $0.id == host.id }) {
+      sessions[host.id]?.update(saved)
+    }
   }
 
-  /// The app came forward or the network changed: every desktop redials and reads its list again.
+  /// On activation the Keychain may have become readable since launch. Restore missing sessions first.
   func nudgeAll() {
+    if credentialsUnavailable {
+      Task { await load() }
+    }
     for session in sessions.values { session.nudge() }
   }
 
   private func startSession(for host: PairedHost) {
     guard sessions[host.id] == nil else { return }
-    let store = store
-    let session = HostSession(host: host, clientId: clientId) { relay, credentials in
-      Task {
-        guard var saved = try? await store.hosts().first(where: { $0.id == host.id }) else { return }
-        saved.relay = relay
-        saved.relayCredentials = credentials
-        _ = try? await store.update(saved)
+    let id = host.id
+    let session = HostSession(host: host, clientId: clientId) { [weak self] relay, credentials in
+      Task { @MainActor in
+        guard let self,
+          let updated = try? await self.store.updateRelay(for: id, endpoint: relay, credentials: credentials),
+          let saved = updated.first(where: { $0.id == id })
+        else {
+          return
+        }
+        self.hosts = updated
+        self.sessions[id]?.update(saved)
       }
     }
     sessions[host.id] = session
