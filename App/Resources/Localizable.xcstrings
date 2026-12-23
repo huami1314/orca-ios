@@ -57091,7 +57091,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask anything, @ to mention files, / for commands"
+            "value": "Ask anything, @ files, / commands"
           }
         },
         "zh-Hans": {
@@ -57104,6 +57104,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "隨心輸入，@ 引用檔案，/ 使用命令"
+          }
+        }
+      }
+    },
+    "chat.composer.shortPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask anything"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随心输入"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隨心輸入"
           }
         }
       }

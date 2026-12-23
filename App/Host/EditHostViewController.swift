@@ -257,25 +257,31 @@ extension SettingsPageViewController {
 
 /// An editable row (HostFieldRow): the label where a row's title sits, the text after it.
 private final class HostFieldCell: UITableViewCell {
-  private let label = TextLabel(size: 17)
+  private let label = TextLabel(size: SettingsList.titleSize)
   let field = UITextField()
 
   init() {
     super.init(style: .default, reuseIdentifier: nil)
     backgroundColor = Palette.bgRaised
     selectionStyle = .none
-    label.setContentHuggingPriority(.required, for: .horizontal)
-    label.widthAnchor.constraint(greaterThanOrEqualToConstant: 72).isActive = true
+    // Keep the clear button from hiding the start of a typical host:port on a zoomed phone.
+    let preferredWidth = label.widthAnchor.constraint(equalToConstant: 72)
+    preferredWidth.priority = .defaultHigh
+    label.setContentCompressionResistancePriority(.required, for: .horizontal)
+    let preferredField = field.widthAnchor.constraint(greaterThanOrEqualToConstant: 190)
+    preferredField.priority = UILayoutPriority(751)
     field.font = .systemFont(ofSize: 17)
     field.textColor = Palette.textPrimary
     field.tintColor = Palette.accentBlue
     field.clearButtonMode = .whileEditing
     let row = UIStackView(arrangedSubviews: [label, field])
-    row.spacing = Spacing.md
+    row.spacing = Spacing.sm
     row.alignment = .center
     row.translatesAutoresizingMaskIntoConstraints = false
     contentView.addSubview(row)
     NSLayoutConstraint.activate([
+      preferredWidth,
+      preferredField,
       row.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
       row.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
       row.topAnchor.constraint(equalTo: contentView.topAnchor),

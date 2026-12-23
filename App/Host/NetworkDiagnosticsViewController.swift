@@ -15,7 +15,7 @@ final class NetworkDiagnosticsViewController: UIViewController {
   private let sendButton = UIButton(type: .system)
   /// Each reported incident's sending, by host and the failure's event id, so a new incident starts fresh.
   private var submissions: [String: Submission] = [:]
-  private let stateLabel = TextLabel(size: 12, color: Palette.textSecondary)
+  private let stateLabel = TextLabel(size: 12, color: Palette.textSecondary, lines: 0)
   private let copyButton = UIButton(type: .system)
   private let causeLabel = TextLabel(size: 12, lineHeight: 18, lines: 0)
   private let nextLabel = TextLabel(size: 12, color: Palette.textSecondary, lineHeight: 18, lines: 0)
@@ -72,7 +72,9 @@ final class NetworkDiagnosticsViewController: UIViewController {
     copyButton.configuration = copy
     copyButton.addAction(UIAction { [weak self] _ in self?.copyReport() }, for: .primaryActionTriggered)
     copyButton.setContentHuggingPriority(.required, for: .horizontal)
+    copyButton.setContentCompressionResistancePriority(.required, for: .horizontal)
     let statusRow = UIStackView(arrangedSubviews: [stateLabel, copyButton])
+    statusRow.spacing = Spacing.sm
     statusRow.alignment = .center
     stack.addArrangedSubview(statusRow)
 

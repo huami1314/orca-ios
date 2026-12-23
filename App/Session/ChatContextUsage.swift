@@ -17,7 +17,10 @@ final class ContextRingButton: UIControl {
       layer.lineCap = .round
       self.layer.addSublayer(layer)
     }
-    NSLayoutConstraint.activate([widthAnchor.constraint(equalToConstant: 36), heightAnchor.constraint(equalToConstant: 36)])
+    // UIStackView sets a hidden meter's width to zero while usage is unavailable.
+    let width = widthAnchor.constraint(equalToConstant: 36)
+    width.priority = UILayoutPriority(999)
+    NSLayoutConstraint.activate([width, heightAnchor.constraint(equalToConstant: 36)])
     isAccessibilityElement = true
     accessibilityTraits = .button
     isHidden = true

@@ -98,6 +98,7 @@ final class NewWorkspaceViewController: UITableViewController {
 
   private let createButton = UIButton(configuration: .prominentGlass())
   private let errorLabel = UILabel()
+  private lazy var creationFooter = makeFooter()
 
   init(session: HostSession, projects: [Repo], onCreated: @escaping (String) -> Void) {
     self.session = session
@@ -137,16 +138,16 @@ final class NewWorkspaceViewController: UITableViewController {
     tableView.keyboardDismissMode = .interactive
     tableView.sectionHeaderTopPadding = 0
     // The create button stays on the sheet's floor, as the official's does, above the home indicator.
-    let footer = makeFooter()
-    footer.translatesAutoresizingMaskIntoConstraints = false
+    let footer = creationFooter
     if let host = navigationController?.view {
+      footer.translatesAutoresizingMaskIntoConstraints = false
+      footer.backgroundColor = tableView.backgroundColor
       host.addSubview(footer)
       NSLayoutConstraint.activate([
         footer.leadingAnchor.constraint(equalTo: host.leadingAnchor),
         footer.trailingAnchor.constraint(equalTo: host.trailingAnchor),
         footer.bottomAnchor.constraint(equalTo: host.keyboardLayoutGuide.topAnchor),
       ])
-      tableView.contentInset.bottom = footer.frame.height
     } else {
       tableView.tableFooterView = footer
     }
@@ -156,8 +157,37 @@ final class NewWorkspaceViewController: UITableViewController {
 
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
+    creationFooter.isHidden = false
     // Back from a picker: what it chose is drawn here.
     refresh()
+  }
+
+  override func viewWillDisappear(_ animated: Bool) {
+    super.viewWillDisappear(animated)
+    // The keyboard-pinned footer is a sibling of the navigation stack, so pickers don't hide it for us.
+    if isMovingFromParent || navigationController?.topViewController !== self {
+      creationFooter.isHidden = true
+    }
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    // An error may wrap differently after an edit or rotation. Leave room to scroll the last field above it.
+    let width = tableView.bounds.width
+    guard width > 0 else { return }
+    let height = creationFooter.systemLayoutSizeFitting(
+      CGSize(width: width, height: 0), withHorizontalFittingPriority: .required,
+      verticalFittingPriority: .fittingSizeLevel
+    ).height
+    if tableView.tableFooterView === creationFooter {
+      if abs(creationFooter.frame.height - height) > 0.5 {
+        creationFooter.frame.size.height = height
+        tableView.tableFooterView = creationFooter
+      }
+    } else if abs(tableView.contentInset.bottom - height) > 0.5 {
+      tableView.contentInset.bottom = height
+      tableView.verticalScrollIndicatorInsets.bottom = height
+    }
   }
 
   // MARK: State
@@ -366,8 +396,6 @@ final class NewWorkspaceViewController: UITableViewController {
     stack.isLayoutMarginsRelativeArrangement = true
     stack.directionalLayoutMargins = .init(top: Spacing.xl, leading: Spacing.lg + 4, bottom: Spacing.lg, trailing: Spacing.lg + 4)
     createButton.heightAnchor.constraint(equalToConstant: 48).isActive = true
-    let size = stack.systemLayoutSizeFitting(CGSize(width: 390, height: 0))
-    stack.frame = CGRect(x: 0, y: 0, width: 0, height: size.height)
     return stack
   }
 

@@ -30,7 +30,10 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
   private let attachmentRow = UIStackView()
   private let placeholder = TextLabel(size: 16, color: Palette.textMuted, lines: 1)
   private static let placeholderText = String(
-    localized: "chat.composer.placeholder", defaultValue: "Ask anything, @ to mention files, / for commands")
+    localized: "chat.composer.placeholder", defaultValue: "Ask anything, @ files, / commands")
+  private static let shortPlaceholder = String(localized: "chat.composer.shortPlaceholder", defaultValue: "Ask anything")
+  private static let hintWidth = ceil(
+    (placeholderText as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 16)]).width)
   private var readOnlyPlaceholder: (title: String, color: UIColor)?
   private let container = UIVisualEffectView(effect: UIGlassContainerEffect())
   private let surface = UIVisualEffectView()
@@ -46,6 +49,7 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
   /// The composer: one line at rest (+, the field, the mic and send), a card with its controls row while
   /// editing or holding a draft, and, dragged up by its grabber, the whole screen for writing.
   private let row = UIStackView()
+  private var compactControls = false
   /// The row's flexible gap; in the one-line state the field fills it, whichever controls follow.
   private let rowSpacer = UIView()
   private let grabber = UIView()
@@ -129,6 +133,10 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
 
     modelChip.configuration?.cornerStyle = .capsule
     modelChip.configuration?.baseForegroundColor = Palette.textPrimary
+    // Don't let a long model name turn the toolbar into a column of individual characters.
+    modelChip.configuration?.titleLineBreakMode = .byTruncatingTail
+    modelChip.titleLabel?.adjustsFontSizeToFitWidth = true
+    modelChip.titleLabel?.minimumScaleFactor = 0.82
     modelChip.configuration?.imagePadding = 6
     modelChip.configuration?.image = Lucide.shieldAlert.image(size: 15, strokeWidth: 2).withTintColor(Palette.statusAmber, renderingMode: .alwaysOriginal)
     modelChip.configuration?.contentInsets = .init(top: 10, leading: 12, bottom: 10, trailing: 14)
@@ -150,6 +158,8 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
     row.axis = .horizontal
     row.alignment = .center
     row.spacing = Spacing.sm
+    row.isLayoutMarginsRelativeArrangement = true
+    row.directionalLayoutMargins = .init(top: 0, leading: Spacing.md, bottom: 0, trailing: Spacing.md)
     row.translatesAutoresizingMaskIntoConstraints = false
     for view in [attachmentStrip, textView, placeholder, row, grabberArea] as [UIView] { surface.contentView.addSubview(view) }
     // In the one-line state the field sits inside the controls row's span; it must take its own touches.
@@ -197,8 +207,10 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
       placeholder.trailingAnchor.constraint(lessThanOrEqualTo: textView.trailingAnchor),
       // On the first line, however tall the field grows.
       placeholder.topAnchor.constraint(equalTo: textView.topAnchor, constant: textView.textContainerInset.top),
-      row.leadingAnchor.constraint(equalTo: surface.contentView.leadingAnchor, constant: Spacing.md),
-      row.trailingAnchor.constraint(equalTo: surface.contentView.trailingAnchor, constant: -Spacing.md),
+      row.leadingAnchor.constraint(equalTo: surface.contentView.leadingAnchor),
+      row.trailingAnchor.constraint(equalTo: surface.contentView.trailingAnchor),
+      rowSpacer.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
+      modelChip.heightAnchor.constraint(equalToConstant: 44),
       row.bottomAnchor.constraint(equalTo: surface.contentView.bottomAnchor, constant: -Spacing.md),
       mic.widthAnchor.constraint(equalToConstant: 44),
       attach.widthAnchor.constraint(equalToConstant: 44),
@@ -357,6 +369,9 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
       return text
     }
     modelChip.configuration = configuration
+    modelChip.accessibilityLabel = title.map { name in
+      [name, detail].compactMap { $0 }.joined(separator: " ")
+    }
     modelChip.menu = menu
   }
 
@@ -414,7 +429,9 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
       placeholder.textColor = Palette.textPrimary
       placeholder.isHidden = false
     } else {
-      placeholder.text = readOnlyPlaceholder?.title ?? Self.placeholderText
+      // Show the command hints when editing. A resting draft always takes precedence over this hint.
+      let useShortHint = isCollapsed && textView.bounds.width < Self.hintWidth
+      placeholder.text = readOnlyPlaceholder?.title ?? (useShortHint ? Self.shortPlaceholder : Self.placeholderText)
       placeholder.textColor = readOnlyPlaceholder?.color ?? Palette.textMuted
       placeholder.isHidden = !textView.text.isEmpty
     }
@@ -450,6 +467,20 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    // Preserve the tap targets and the context meter. Reclaim padding first on a zoomed phone.
+    let compact = bounds.width > 0 && bounds.width < 390
+    if compact != compactControls {
+      compactControls = compact
+      let margin = compact ? Spacing.xs : Spacing.md
+      row.directionalLayoutMargins = .init(top: 0, leading: margin, bottom: 0, trailing: margin)
+      row.spacing = compact ? Spacing.xxs : Spacing.sm
+      var configuration = modelChip.configuration
+      configuration?.imagePadding = compact ? 3 : 6
+      configuration?.contentInsets = .init(
+        top: 10, leading: compact ? 5 : 12, bottom: 10, trailing: compact ? 5 : 14)
+      modelChip.configuration = configuration
+      modelChip.invalidateIntrinsicContentSize()
+    }
     refresh()
   }
 

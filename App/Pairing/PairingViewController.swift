@@ -74,32 +74,71 @@ final class PairingViewController: UIViewController {
     paste.translatesAutoresizingMaskIntoConstraints = false
     paste.addAction(UIAction { [weak self] _ in self?.askForCode() }, for: .primaryActionTriggered)
 
-    for view in [steps, preview, titleLabel, messageLabel, spinner, primary, paste] as [UIView] {
-      self.view.addSubview(view)
+    // Errors can span several lines. Keep the actions available and let the guide scroll above them.
+    let actions = UIStackView(arrangedSubviews: [primary, paste])
+    actions.axis = .vertical
+    actions.alignment = .center
+    actions.spacing = Spacing.md
+    actions.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(actions)
+    // Keep both actions tappable in a short landscape sheet. Hidden stack items must still collapse.
+    for button in [primary, paste] {
+      let touchHeight = button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+      touchHeight.priority = UILayoutPriority(999)
+      touchHeight.isActive = true
     }
+
+    let scroll = UIScrollView()
+    scroll.translatesAutoresizingMaskIntoConstraints = false
+    scroll.contentInsetAdjustmentBehavior = .never
+    view.addSubview(scroll)
+    let status = UIStackView(arrangedSubviews: [titleLabel, messageLabel, spinner])
+    status.axis = .vertical
+    status.spacing = Spacing.sm
+    status.translatesAutoresizingMaskIntoConstraints = false
+    scroll.addSubview(steps)
+    scroll.addSubview(preview)
+    scroll.addSubview(status)
+
     let guide = view.safeAreaLayoutGuide
+    let content = scroll.contentLayoutGuide
+    let frame = scroll.frameLayoutGuide
+    let preferredWidth = preview.widthAnchor.constraint(equalTo: frame.widthAnchor, multiplier: 0.72)
+    // Shrink the preview before scrolling, but never compress a multiline error to make it fit.
+    preferredWidth.priority = UILayoutPriority(748)
+    let fitGuide = content.heightAnchor.constraint(lessThanOrEqualTo: frame.heightAnchor)
+    fitGuide.priority = UILayoutPriority(749)
+    // In landscape the steps can scroll away, but keep the scanner large enough to aim.
+    let halfHeight = preview.heightAnchor.constraint(lessThanOrEqualTo: frame.heightAnchor, multiplier: 0.5)
+    halfHeight.priority = UILayoutPriority(751)
+    let minimumPreview = preview.heightAnchor.constraint(greaterThanOrEqualToConstant: 144)
+    minimumPreview.priority = UILayoutPriority(752)
     NSLayoutConstraint.activate([
-      steps.topAnchor.constraint(equalTo: guide.topAnchor, constant: Spacing.md),
-      steps.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: Spacing.xl),
-      steps.trailingAnchor.constraint(lessThanOrEqualTo: guide.trailingAnchor, constant: -Spacing.xl),
+      actions.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: Spacing.lg),
+      actions.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -Spacing.lg),
+      actions.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -Spacing.lg),
+      scroll.topAnchor.constraint(equalTo: guide.topAnchor),
+      scroll.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+      scroll.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+      scroll.bottomAnchor.constraint(equalTo: actions.topAnchor, constant: -Spacing.sm),
+      content.widthAnchor.constraint(equalTo: frame.widthAnchor),
+      fitGuide,
+      steps.topAnchor.constraint(equalTo: content.topAnchor, constant: Spacing.md),
+      steps.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Spacing.xl),
+      steps.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Spacing.xl),
       preview.topAnchor.constraint(equalTo: steps.bottomAnchor, constant: Spacing.xl),
-      preview.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-      preview.widthAnchor.constraint(equalTo: guide.widthAnchor, multiplier: 0.72),
+      preview.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+      preferredWidth,
+      halfHeight,
+      minimumPreview,
+      preview.heightAnchor.constraint(lessThanOrEqualTo: frame.heightAnchor),
       preview.heightAnchor.constraint(equalTo: preview.widthAnchor),
       reticle.centerXAnchor.constraint(equalTo: preview.centerXAnchor),
       reticle.centerYAnchor.constraint(equalTo: preview.centerYAnchor),
-      titleLabel.topAnchor.constraint(equalTo: preview.bottomAnchor, constant: Spacing.xl),
-      titleLabel.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: Spacing.xl),
-      titleLabel.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -Spacing.xl),
-      messageLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: Spacing.sm),
-      messageLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-      messageLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
-      spinner.topAnchor.constraint(equalTo: messageLabel.bottomAnchor, constant: Spacing.lg),
-      spinner.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-      paste.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -Spacing.lg),
-      paste.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-      primary.bottomAnchor.constraint(equalTo: paste.topAnchor, constant: -Spacing.md),
-      primary.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+      status.topAnchor.constraint(equalTo: preview.bottomAnchor, constant: Spacing.xl),
+      status.leadingAnchor.constraint(equalTo: steps.leadingAnchor),
+      status.trailingAnchor.constraint(equalTo: steps.trailingAnchor),
+      status.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Spacing.sm),
     ])
     render()
     if let initialOffer {
