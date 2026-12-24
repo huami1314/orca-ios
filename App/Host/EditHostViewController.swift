@@ -1,10 +1,10 @@
 import OrcaCore
 import UIKit
 
-/// Host ⋯ › Edit host (app/h/[hostId]/edit.tsx): the name this phone gives the desktop and its address, the
-/// desktop's Orca version, and Remove host.
+/// Edit this pairing's display name, direct address and connection mode. Changes apply only on Save.
 final class EditHostViewController: SettingsPageViewController {
   private let session: HostSession
+  private var mode: HostConnectionMode
   private let nameCell = HostFieldCell()
   private let addressCell = HostFieldCell()
   private var saveError: String?
@@ -13,6 +13,7 @@ final class EditHostViewController: SettingsPageViewController {
 
   init(session: HostSession) {
     self.session = session
+    mode = session.host.connectionMode
     super.init()
     hidesBottomBarWhenPushed = true
   }
@@ -75,11 +76,43 @@ final class EditHostViewController: SettingsPageViewController {
 
   private var canSave: Bool {
     let nameChanged = trimmedName != (session.host.personalName ?? "")
+    let modeChanged = mode != session.host.connectionMode
+    if modeChanged, mode == .relayOnly, !session.host.hasUsableRelay {
+      return false
+    }
     switch endpointEdit {
     case .invalid: return false
     case .changed: return !saving
-    case .unchanged: return nameChanged && !saving
+    case .unchanged: return (nameChanged || modeChanged) && !saving
     }
+  }
+
+  private var connectionSection: Section {
+    let hasRelay = session.host.hasUsableRelay
+    let footer: String
+    if !hasRelay {
+      footer = String(
+        localized: "host.edit.noRelayCredential",
+        defaultValue: "This host has no valid Relay credential. Choose Automatic or Prefer Relay to allow a direct connection.")
+    } else {
+      footer = mode.explanation
+    }
+    return Section(
+      header: String(localized: "host.edit.connectionMode", defaultValue: "Connection mode"),
+      footer: footer,
+      rows: HostConnectionMode.allCases.map { choice in
+        .check(
+          title: choice.title, checked: mode == choice,
+          enabled: !saving && (choice != .relayOnly || hasRelay)
+        ) { [weak self] in
+          guard let self else {
+            return
+          }
+          self.mode = choice
+          self.saveError = nil
+          self.rebuild()
+        }
+      })
   }
 
   private func rebuild() {
@@ -96,6 +129,7 @@ final class EditHostViewController: SettingsPageViewController {
       note = (String(format: String(localized: "host.edit.connectionPreview", defaultValue: "Connects to %1$@"), endpoint), Palette.textSecondary)
     }
     var sections = [Section(footerView: note.map { Self.noteView($0.0, color: $0.1) }, rows: [.custom(nameCell), .custom(addressCell)])]
+    sections.append(connectionSection)
     if let version = session.status?.appVersion {
       sections.append(Section(rows: [.value(title: String(localized: "host.edit.orcaVersion", defaultValue: "Orca version"), value: version)]))
     }
@@ -112,6 +146,7 @@ final class EditHostViewController: SettingsPageViewController {
     guard canSave else { return }
     var host = session.host
     host.personalName = trimmedName.isEmpty ? nil : trimmedName
+    host.connectionMode = mode
     if case .changed(let endpoint) = endpointEdit { host.endpoint = endpoint }
     saving = true
     saveError = nil
@@ -172,6 +207,36 @@ final class EditHostViewController: SettingsPageViewController {
   }
 }
 
+private extension HostConnectionMode {
+  var title: String {
+    switch self {
+    case .automatic:
+      String(localized: "host.edit.automatic", defaultValue: "Automatic")
+    case .relayPreferred:
+      String(localized: "host.edit.relayPreferred", defaultValue: "Prefer Relay")
+    case .relayOnly:
+      String(localized: "host.edit.relayOnly", defaultValue: "Relay only")
+    }
+  }
+
+  var explanation: String {
+    switch self {
+    case .automatic:
+      String(
+        localized: "host.edit.automaticHint",
+        defaultValue: "Try direct first at launch. When reconnecting, try the last successful route first.")
+    case .relayPreferred:
+      String(
+        localized: "host.edit.relayPreferredHint",
+        defaultValue: "Try Relay first every time. If it fails, try the direct address.")
+    case .relayOnly:
+      String(
+        localized: "host.edit.relayOnlyHint",
+        defaultValue: "Never try the direct address. If Relay is unavailable, this host stays offline.")
+    }
+  }
+}
+
 extension SettingsPageViewController {
   /// A section's note in place of or under its rows (SettingsNote), red for an error.
   static func noteView(_ text: String, color: UIColor) -> UIView {
@@ -192,25 +257,31 @@ extension SettingsPageViewController {
 
 /// An editable row (HostFieldRow): the label where a row's title sits, the text after it.
 private final class HostFieldCell: UITableViewCell {
-  private let label = TextLabel(size: 17)
+  private let label = TextLabel(size: SettingsList.titleSize)
   let field = UITextField()
 
   init() {
     super.init(style: .default, reuseIdentifier: nil)
     backgroundColor = Palette.bgRaised
     selectionStyle = .none
-    label.setContentHuggingPriority(.required, for: .horizontal)
-    label.widthAnchor.constraint(greaterThanOrEqualToConstant: 72).isActive = true
+    // Keep the clear button from hiding the start of a typical host:port on a zoomed phone.
+    let preferredWidth = label.widthAnchor.constraint(equalToConstant: 72)
+    preferredWidth.priority = .defaultHigh
+    label.setContentCompressionResistancePriority(.required, for: .horizontal)
+    let preferredField = field.widthAnchor.constraint(greaterThanOrEqualToConstant: 190)
+    preferredField.priority = UILayoutPriority(751)
     field.font = .systemFont(ofSize: 17)
     field.textColor = Palette.textPrimary
     field.tintColor = Palette.accentBlue
     field.clearButtonMode = .whileEditing
     let row = UIStackView(arrangedSubviews: [label, field])
-    row.spacing = Spacing.md
+    row.spacing = Spacing.sm
     row.alignment = .center
     row.translatesAutoresizingMaskIntoConstraints = false
     contentView.addSubview(row)
     NSLayoutConstraint.activate([
+      preferredWidth,
+      preferredField,
       row.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
       row.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
       row.topAnchor.constraint(equalTo: contentView.topAnchor),

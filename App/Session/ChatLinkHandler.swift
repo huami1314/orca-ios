@@ -7,7 +7,7 @@ import UIKit
 final class ChatLinkHandler {
   private var lastOpenedURL: (url: URL, at: Date)?
 
-  func open(_ url: URL, from presenter: UIViewController, anchor: UIView, onItem: ((String) -> Void)? = nil) {
+  func open(_ url: URL, from presenter: UIViewController, anchor: UIView? = nil, onItem: ((String) -> Void)? = nil) {
     // One tap can arrive twice from the Markdown view.
     let now = Date()
     if let lastOpenedURL, lastOpenedURL.url == url, now.timeIntervalSince(lastOpenedURL.at) <= 1 { return }
@@ -34,8 +34,11 @@ final class ChatLinkHandler {
         UIPasteboard.general.url = url
       })
       sheet.addAction(UIAlertAction(title: String(localized: "common.cancel", defaultValue: "Cancel"), style: .cancel))
-      sheet.popoverPresentationController?.sourceView = anchor
-      sheet.popoverPresentationController?.sourceRect = anchor.bounds
+      // Anchored to the tapped row where the caller knows it; never to a whole page.
+      if let anchor {
+        sheet.popoverPresentationController?.sourceView = anchor
+        sheet.popoverPresentationController?.sourceRect = anchor.bounds
+      }
       presenter.present(sheet, animated: true)
     }
   }

@@ -535,7 +535,7 @@ final class ChatViewController: UIViewController {
 
   /// A link from the transcript, where Settings › Browser says (ask, the in-app browser, or Safari).
   private func open(_ url: URL) {
-    links.open(url, from: self, anchor: view, onItem: onOpenItem)
+    links.open(url, from: self, onItem: onOpenItem)
   }
 
   private func currentSubagent(_ entry: ChatSubagent) -> ChatSubagent {

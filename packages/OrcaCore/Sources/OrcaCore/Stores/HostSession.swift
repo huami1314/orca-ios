@@ -32,6 +32,8 @@ public final class HostSession {
 
   @ObservationIgnored private var catalog = WorktreeCatalog()
   @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+  @ObservationIgnored private var statusTask: Task<Void, Never>?
+  @ObservationIgnored private var eventsTask: Task<Void, Never>?
   @ObservationIgnored private var refreshTask: Task<Void, Never>?
   @ObservationIgnored private var refreshQueued = false
   @ObservationIgnored private var groupRefreshTask: Task<Void, Never>?
@@ -117,35 +119,16 @@ public final class HostSession {
         }
         let wasConnected = self.connectionState == .connected
         self.connectionState = state
-        if state != .connected { self.hasLiveWorktrees = false }
+        if state != .connected {
+          self.hasLiveWorktrees = false
+          self.statusTask?.cancel()
+        }
         if state == .authFailed { self.markBotGroupsUnavailable() }
+        self.path = await connection.path
         if state == .connected, !wasConnected {
           self.lastConnectedAt = Date()
           self.connected()
         }
-        self.path = await connection.path
-      }
-    })
-    tasks.append(Task { [weak self] in
-      // One subscription per host. OrcaConnection opens it again after a reconnect.
-      let events = await api.clientEvents()
-      do {
-        for try await event in events.events {
-          guard let self else { return }
-          switch event["type"]?.stringValue {
-          case "ready", "worktreesChanged", "reposChanged", "worktreeRowsChanged", "agentListChanged", "workspaceMetadataSet",
-            "botsChanged":
-            self.scheduleRefresh()
-          default:
-            break
-          }
-          if let change = BotGroupChange(event: event) {
-            self.scheduleGroupRefresh()
-            self.invalidateGroups(change.groupIds)
-          }
-        }
-      } catch {
-        // Polling keeps the lists and any open room fresh on hosts without this stream.
       }
     })
     tasks.append(Task { [weak self] in
@@ -162,6 +145,8 @@ public final class HostSession {
       task.cancel()
     }
     tasks = []
+    statusTask?.cancel()
+    eventsTask?.cancel()
     refreshTask?.cancel()
     groupRefreshTask?.cancel()
     markBotGroupsUnavailable()
@@ -171,10 +156,10 @@ public final class HostSession {
     Task { await connection.close() }
   }
 
-  /// The app came forward or the network changed.
-  public func nudge() {
+  /// A manual Reconnect can recheck relay credentials. Foreground refreshes just wake backoff.
+  public func nudge(retryRelay: Bool = false) {
     let connection = api.connection
-    Task { await connection.nudge() }
+    Task { await connection.nudge(retryRelay: retryRelay) }
     scheduleRefresh()
     scheduleGroupRefresh()
     invalidateGroups()
@@ -203,15 +188,17 @@ public final class HostSession {
     host.personalName ?? status?.machineName ?? host.name
   }
 
-  /// Edit host saved this host: a new address redials on it.
+  /// Apply the address and mode together. Credential renewals and name edits leave the socket alone.
   public func update(_ host: PairedHost) {
-    let endpointChanged = host.endpoint != self.host.endpoint
+    let routingChanged = host.endpoint != self.host.endpoint || host.connectionMode != self.host.connectionMode
     self.host = host
-    guard endpointChanged else {
+    guard routingChanged else {
       return
     }
-    let connection = api.connection
-    Task { await connection.updateEndpoint(host.endpoint) }
+    Task {
+      // Read the latest values in case two saves completed before this task ran.
+      await api.connection.updateRouting(endpoint: self.host.endpoint, mode: self.host.connectionMode)
+    }
   }
 
   private func connected() {
@@ -219,7 +206,8 @@ public final class HostSession {
     if botGroups.isEmpty { botGroupListingState = .loading }
     let connectedAt = lastConnectedAt
     let api = api
-    tasks.append(Task { [weak self] in
+    statusTask?.cancel()
+    statusTask = Task { [weak self] in
       let status = try? await api.status()
       guard let self, !Task.isCancelled, connectionState == .connected, lastConnectedAt == connectedAt else { return }
       if let status { self.status = status }
@@ -231,8 +219,35 @@ public final class HostSession {
         scheduleGroupRefresh()
         invalidateGroups()
       }
-    })
+    }
     scheduleRefresh()
+
+    // OrcaConnection replays open streams. Start a new one only if the host ended the old one.
+    guard eventsTask == nil else {
+      return
+    }
+    eventsTask = Task { [weak self] in
+      defer { self?.eventsTask = nil }
+      let events = await api.clientEvents()
+      do {
+        for try await event in events.events {
+          guard let self else { return }
+          switch event["type"]?.stringValue {
+          case "ready", "worktreesChanged", "reposChanged", "worktreeRowsChanged", "agentListChanged", "workspaceMetadataSet",
+            "botsChanged":
+            self.scheduleRefresh()
+          default:
+            break
+          }
+          if let change = BotGroupChange(event: event) {
+            self.scheduleGroupRefresh()
+            self.invalidateGroups(change.groupIds)
+          }
+        }
+      } catch {
+        // Polling keeps the lists and any open room fresh on hosts without this stream.
+      }
+    }
   }
 
   /// A room is visible while it holds this stream. Coalesce wake-ups while it reads.
@@ -354,12 +369,18 @@ public final class HostSession {
         worktrees = catalog.worktrees
       }
       // An old host without `repo.list` still has a usable workspace list.
-      if let repos = try? await repos {
+      let repoReply = try? await repos
+      let botReply = try? await bots
+      // The two optional replies can finish after a reconnect. Do not mix them into the new cache.
+      guard connectionState == .connected, lastConnectedAt == connectedAt, !Task.isCancelled else {
+        return
+      }
+      if let repos = repoReply {
         savedRepos = repos.raw
         if repos.repos != self.repos { self.repos = repos.repos }
       }
       // A host from before bots answers with an unknown method; it simply has none.
-      if let bots = try? await bots {
+      if let bots = botReply {
         savedBots = bots.raw
         if bots.bots != self.bots { self.bots = bots.bots }
       }

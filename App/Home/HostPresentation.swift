@@ -32,6 +32,11 @@ struct HostConnectionPresentation {
       dot = Palette.statusAmber
       labelColor = Palette.statusAmber
       connected = false
+    case .relayUnavailable:
+      label = String(localized: "host.edit.relayUnavailable", defaultValue: "Relay unavailable")
+      dot = Palette.statusRed
+      labelColor = Palette.statusRed
+      connected = false
     case .authFailed:
       label = String(localized: "components.hostCard.pairingInvalid", defaultValue: "Pairing invalid")
       dot = Palette.statusRed

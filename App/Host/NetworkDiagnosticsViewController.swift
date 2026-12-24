@@ -15,7 +15,7 @@ final class NetworkDiagnosticsViewController: UIViewController {
   private let sendButton = UIButton(type: .system)
   /// Each reported incident's sending, by host and the failure's event id, so a new incident starts fresh.
   private var submissions: [String: Submission] = [:]
-  private let stateLabel = TextLabel(size: 12, color: Palette.textSecondary)
+  private let stateLabel = TextLabel(size: 12, color: Palette.textSecondary, lines: 0)
   private let copyButton = UIButton(type: .system)
   private let causeLabel = TextLabel(size: 12, lineHeight: 18, lines: 0)
   private let nextLabel = TextLabel(size: 12, color: Palette.textSecondary, lineHeight: 18, lines: 0)
@@ -72,7 +72,9 @@ final class NetworkDiagnosticsViewController: UIViewController {
     copyButton.configuration = copy
     copyButton.addAction(UIAction { [weak self] _ in self?.copyReport() }, for: .primaryActionTriggered)
     copyButton.setContentHuggingPriority(.required, for: .horizontal)
+    copyButton.setContentCompressionResistancePriority(.required, for: .horizontal)
     let statusRow = UIStackView(arrangedSubviews: [stateLabel, copyButton])
+    statusRow.spacing = Spacing.sm
     statusRow.alignment = .center
     stack.addArrangedSubview(statusRow)
 
@@ -356,6 +358,7 @@ final class NetworkDiagnosticsViewController: UIViewController {
     case .connected: String(localized: "diagnostics.connectionDiagnosticsView.connected", defaultValue: "connected")
     case .disconnected: String(localized: "diagnostics.connectionDiagnosticsView.disconnected", defaultValue: "disconnected")
     case .reconnecting: String(localized: "diagnostics.connectionDiagnosticsView.reconnecting", defaultValue: "reconnecting")
+    case .relayUnavailable: String(localized: "host.edit.relayUnavailable", defaultValue: "Relay unavailable")
     case .authFailed: String(localized: "diagnostics.connectionDiagnosticsView.authFailed", defaultValue: "auth-failed")
     }
   }

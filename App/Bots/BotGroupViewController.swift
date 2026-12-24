@@ -601,7 +601,7 @@ final class BotGroupViewController: UIViewController, UITableViewDataSource, UIT
       row, width: table.bounds.width, showsAuthor: !row.continues(previous), bot: bot, scale: scale, measuring: measuring,
       openURL: measuring ? nil : { [weak self, weak cell] url in
         guard let self else { return }
-        links.open(url, from: self, anchor: cell ?? view, onItem: { [weak self] reference in
+        links.open(url, from: self, anchor: cell, onItem: { [weak self] reference in
           guard let self else { return }
           if remote || session.connectionState != .connected { ChatLinkHandler.showUnavailable(from: self) }
           else { ChatLinkHandler.openBotItem(reference, session: session, from: self) }
