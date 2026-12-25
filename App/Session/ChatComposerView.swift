@@ -250,6 +250,8 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
     row.axis = .horizontal
     row.alignment = .center
     row.spacing = Spacing.sm
+    // Two pieces of glass side by side stay apart where a narrow screen closes the other gaps up.
+    row.setCustomSpacing(Spacing.sm, after: attach)
     row.isLayoutMarginsRelativeArrangement = true
     row.insetsLayoutMarginsFromSafeArea = false
     attachmentStrip.contentInsetAdjustmentBehavior = .never
@@ -343,7 +345,7 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
       textView.centerYAnchor.constraint(equalTo: row.centerYAnchor),
       row.topAnchor.constraint(equalTo: surface.contentView.topAnchor, constant: Spacing.sm),
     ]
-    let room = rowSpacer.widthAnchor.constraint(greaterThanOrEqualToConstant: 180)
+    let room = rowSpacer.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.lineRoom)
     room.priority = .init(999)
     slimSet = [
       textView.leadingAnchor.constraint(equalTo: rowSpacer.leadingAnchor, constant: Spacing.xs),
@@ -421,10 +423,27 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
 
   /// Resting means not being written in: a draft rests too, as one line of its words.
   private var fittingShape: Shape {
-    let slim = isSlim && !isPulled && !isDictating && fullScreenProgress == 0 && attachments.isEmpty && reading == 0 && fitsLine
+    let slim = isSlim && hasLineRoom && !isPulled && !isDictating && fullScreenProgress == 0 && attachments.isEmpty && reading == 0 && fitsLine
     // Beside a pane being typed into it is the same one line.
     if shouldCollapse, !slim { return .rest }
     return slim ? .slim : .card
+  }
+
+  /// The least the words have on the one line.
+  private static let lineRoom: CGFloat = 180
+
+  /// Whether one line holds the buttons, the model's name and room for words. Where it can't, as beside the list,
+  /// writing takes the card: squeezed to nothing, the chip would still draw its name over the words.
+  private var hasLineRoom: Bool {
+    guard bounds.width > 0 else { return true }
+    // The margins of the card and its row, three buttons, the context ring and the gaps between them.
+    var taken = Spacing.md * 4 + 44 * 3 + 36 + Spacing.sm * 5
+    if modelChip.menu != nil, let title = modelWords.title {
+      // As the chip draws it on one line: the model alone, its insets, and its image with the padding after it.
+      taken += ceil((title as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 14, weight: .medium)]).width) + 26
+      if modelChip.configuration?.image != nil { taken += 15 + 6 }
+    }
+    return bounds.width >= taken + Self.lineRoom
   }
 
   /// Whether the words fit between the buttons. Once they didn't, a word less isn't enough to go back.
@@ -586,6 +605,8 @@ final class ChatComposerView: UIView, UITextViewDelegate, UIDropInteractionDeleg
     }
     modelChip.menu = menu
     placeModel()
+    // A longer name may not leave the words their room.
+    if shape != fittingShape { refresh() }
   }
 
   func setWorking(_ working: Bool) {
