@@ -45,4 +45,36 @@ import Testing
     #expect(total?.agentTimeMs == 100)
     #expect(StatsSummary.total([]) == nil)
   }
+
+  @Test(arguments: ["codex", "unknown"]) func oneProviderIsReadAgainAndAnswersAtOnce(_ provider: String) async throws {
+    let reading = reading
+    let host = FakeHost { request, socket in
+      guard request["method"]?.stringValue == "accounts.list" else { return socket.succeed(request, .null) }
+      if request["params"]?["refreshProvider"]?.stringValue == "unknown" {
+        socket.reply(["id": request["id"] ?? .null, "ok": false, "error": ["code": "invalid_argument"]])
+      } else {
+        socket.succeed(request, ["snapshot": ["claude": [:], "codex": [:], "rateLimits": ["claude": reading]]])
+      }
+    }
+    let connection = OrcaConnection(configuration: host.configuration(), dialer: host)
+    await connection.start()
+    let accounts = try await HostAPI(connection: connection, clientId: "phone").refreshUsage(of: provider)
+    #expect(HomeUsage(accounts).providers.map(\.updatedAt) == [5])
+    await connection.close()
+  }
+
+  @Test func currentUsageDoesNotHaveEveryProviderReadAgain() async throws {
+    let reading = reading
+    let host = FakeHost { request, socket in
+      guard request["method"]?.stringValue == "accounts.list" else { return socket.succeed(request, .null) }
+      // A desktop reads everything again unless told not to.
+      let isRead = request["params"]?["refreshUsage"] == false && request["params"]?["refreshStaleUsage"] == true
+      socket.succeed(request, ["snapshot": ["claude": [:], "codex": [:], "rateLimits": isRead ? ["claude": reading] : [:]]])
+    }
+    let connection = OrcaConnection(configuration: host.configuration(), dialer: host)
+    await connection.start()
+    let accounts = try await HostAPI(connection: connection, clientId: "phone").currentUsage()
+    #expect(HomeUsage(accounts).providers.map(\.id) == ["claude"])
+    await connection.close()
+  }
 }

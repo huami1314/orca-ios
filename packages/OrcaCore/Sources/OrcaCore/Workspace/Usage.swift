@@ -626,8 +626,10 @@ public struct StatsSummary: Sendable, Equatable {
 }
 
 extension HostAPI {
-  public func accounts() async throws -> AccountsSnapshot {
-    let result = try await connection.request("accounts.list", [:])
+  public func accounts() async throws -> AccountsSnapshot { try await accounts([:]) }
+
+  func accounts(_ params: JSONValue, timeout: Duration? = nil) async throws -> AccountsSnapshot {
+    let result = try await connection.request("accounts.list", params, timeout: timeout)
     // Some hosts wrap the snapshot; older ones return it bare.
     let snapshot = result["snapshot"] ?? result
     answers?.save(snapshot, as: Self.accountsAnswer)

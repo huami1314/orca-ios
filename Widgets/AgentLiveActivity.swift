@@ -179,5 +179,6 @@ struct AgentLiveActivity: Widget {
 struct OrcaWidgets: WidgetBundle {
   var body: some Widget {
     AgentLiveActivity()
+    UsageWidget()
   }
 }

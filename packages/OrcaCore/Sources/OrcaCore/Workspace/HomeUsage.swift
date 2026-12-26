@@ -77,4 +77,20 @@ extension HostAPI {
     _ = try await connection.request(
       "accounts.list", ["refreshUsage": true, "displayedAccounts": .array(providers.map(JSONValue.string))])
   }
+
+  /// The limits as the desktop has them; it reads again only those that have grown old. A plain `accounts` has it read
+  /// every provider, and some take seconds.
+  public func currentUsage(timeout: Duration? = nil) async throws -> AccountsSnapshot {
+    try await accounts(["refreshUsage": false, "refreshStaleUsage": true], timeout: timeout)
+  }
+
+  /// Reads one provider's limits again and answers with them, without waiting for the other providers.
+  public func refreshUsage(of provider: String, timeout: Duration? = nil) async throws -> AccountsSnapshot {
+    do {
+      return try await accounts(["refreshProvider": .string(provider)], timeout: timeout)
+    } catch is RPCError {
+      // One the desktop doesn't read by itself.
+      return try await accounts(["refreshUsage": true], timeout: timeout)
+    }
+  }
 }

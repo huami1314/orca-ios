@@ -14,6 +14,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     // Before launch finishes: a tap that launched the app is delivered to whoever is the delegate by then.
     UNUserNotificationCenter.current().delegate = PushCenter.shared
     NightUpdates.shared.register()
+    UsageWidgetFeed.shared.start()
     CrashReports.shared.start()
     AppStallLog.shared.start()
     Announcer.followCopies()

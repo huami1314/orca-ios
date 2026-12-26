@@ -119,19 +119,27 @@ final class UsageViewController: UIViewController {
         for try await update in await api.accountUpdates() {
           guard let self, self.session === session else { return }
           switch update {
-          case .snapshot(let next): accounts = connected ? next : nil
-          case .invalid, .failed: accounts = try? await api.accounts()
+          case .snapshot(let next):
+            accounts = connected ? next : nil
+            UsageWidgetFeed.shared.take(next, from: session)
+          case .invalid, .failed: accounts = await read(session)
           }
           render()
         }
         self?.updates = nil
       } catch {
         guard let self, !Task.isCancelled, self.session === session else { return }
-        accounts = try? await api.accounts()
+        accounts = await read(session)
         updates = nil
         render()
       }
     }
+  }
+
+  private func read(_ session: HostSession) async -> AccountsSnapshot? {
+    guard let next = try? await session.api.accounts() else { return nil }
+    UsageWidgetFeed.shared.take(next, from: session)
+    return next
   }
 
   private func refresh() {

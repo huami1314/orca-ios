@@ -127,6 +127,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.thm.orcaios.widgets
         PRODUCT_NAME: OrcaWidgets
         TARGETED_DEVICE_FAMILY: '1,2'
+        CODE_SIGN_ENTITLEMENTS: Widgets/OrcaWidgets.entitlements
         INFOPLIST_FILE: Widgets/Info.plist
     info:
       path: Widgets/Info.plist

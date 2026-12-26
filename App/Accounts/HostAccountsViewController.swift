@@ -139,6 +139,7 @@ final class HostAccountsViewController: UIViewController {
 
   private func show(_ next: AccountsSnapshot) {
     snapshot = next
+    UsageWidgetFeed.shared.take(next, from: session)
     live = connected
     loadError = nil
     loading = false

@@ -19,6 +19,9 @@ final class AppModel {
   @ObservationIgnored private var foreground = true
   /// Set while the app is in the background, to tell a return from a glance at Control Center.
   @ObservationIgnored private var leftForeground = false
+  /// Until the app is on screen, and again once the system is about to suspend it: whatever wakes it in the background
+  /// parks the connections again when it is done.
+  @ObservationIgnored private var rests = true
   @ObservationIgnored private let network = NetworkWatcher()
 
   @ObservationIgnored private var loadingHosts = false
@@ -191,6 +194,7 @@ final class AppModel {
     if loaded, !credentialsUnavailable { recoverPairing() }
     let reason: RevivalReason = leftForeground ? .appResume : .focus
     leftForeground = false
+    rests = false
     for session in sessions.values {
       Task { await session.setParked(false) }
       session.revive(reason)
@@ -206,8 +210,19 @@ final class AppModel {
 
   /// The system is about to suspend the app: stop redialing. Sockets that are up are kept for the return.
   func park() async {
+    rests = true
     for session in sessions.values { await session.setParked(true) }
     await sharedAgents.setParked(true)
+  }
+
+  /// Has `session` dial for work in the background; `rest` ends it.
+  func wake(_ session: HostSession) async {
+    if rests { await session.setParked(false) }
+    if session.isWaiting { session.connect() } else { session.revive(rests ? .appResume : .focus) }
+  }
+
+  func rest() async {
+    if rests, UIApplication.shared.applicationState == .background { await park() }
   }
 
   private func setForeground(_ foreground: Bool) {

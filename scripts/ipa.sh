@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds an unsigned Release IPA for signing elsewhere (the signer's profile supplies the entitlements: push
-# notifications for com.thm.orcaios, and the widget extension com.thm.orcaios.widgets).
+# notifications for com.thm.orcaios, the widget extension com.thm.orcaios.widgets, and for the usage widget one app group,
+# of any name, on both).
 # Usage: scripts/ipa.sh [output.ipa]
 set -eu
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
