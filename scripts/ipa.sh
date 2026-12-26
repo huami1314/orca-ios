@@ -9,13 +9,16 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-$root/.build/Orca-unsigned.ipa}"
 derived="$root/.build/DerivedData-release"
 cd "$root"
-# The tests as shipped code runs them: the optimizer has broken what passes in a debug build.
-tests="$(mktemp)"
-if ! swift test --package-path packages/OrcaCore -c release -Xswiftc -enable-testing --scratch-path "$root/.build/release-tests" > "$tests" 2>&1; then
-  grep -E "error:|✘" "$tests" | head -20
-  exit 1
+# The tests as shipped code runs them: the optimizer has broken what passes in a debug build. ORCA_TESTED says
+# they ran elsewhere, as on CI, where another machine runs them meanwhile.
+if [ -z "${ORCA_TESTED:-}" ]; then
+  tests="$(mktemp)"
+  if ! swift test --package-path packages/OrcaCore -c release -Xswiftc -enable-testing --scratch-path "$root/.build/release-tests" > "$tests" 2>&1; then
+    grep -E "error:|✘" "$tests" | head -20
+    exit 1
+  fi
+  rm -f "$tests"
 fi
-rm -f "$tests"
 xcodegen --quiet
 # About names the commit, to tell one build of a version from another.
 commit="${ORCA_COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || true)}"

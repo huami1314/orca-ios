@@ -66,6 +66,8 @@ jobs:
           restore-keys: |
             derived-${{ runner.os }}-${{ hashFiles('project.yml') }}-
             derived-${{ runner.os }}-
+      - name: Build on the cache
+        run: scripts/ci-build-cache.sh
       - name: Build for the simulator
         run: |
           set -o pipefail

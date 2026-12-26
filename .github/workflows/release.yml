@@ -47,6 +47,21 @@ jobs:
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
+  tests:
+    name: Release tests
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+      # As the shipped code runs them: the optimizer has broken what passes in a debug build.
+      - name: swift test -c release
+        working-directory: packages/OrcaCore
+        run: swift test -c release -Xswiftc -enable-testing
+
   ipa:
     name: Unsigned IPA
     needs: check
@@ -63,20 +78,43 @@ jobs:
         run: brew install xcodegen
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
-      - name: Cache Swift packages
+      # The packages and what the last release built, so only what changed since is compiled.
+      - name: Cache the release build
         uses: actions/cache@v4
         with:
           path: |
-            .build/DerivedData-release/SourcePackages
+            .build/DerivedData-release
             ~/Library/Caches/org.swift.swiftpm
-          key: spm-release-${{ runner.os }}-${{ hashFiles('project.yml', 'packages/OrcaCore/Package.swift') }}
-          restore-keys: spm-release-${{ runner.os }}-
+          key: derived-release-${{ runner.os }}-${{ github.sha }}
+          restore-keys: derived-release-${{ runner.os }}-
+      - name: Build on the cache
+        run: scripts/ci-build-cache.sh
       - name: Build the IPA
         run: scripts/ipa.sh "$RUNNER_TEMP/Orca-iOS-$TAG-unsigned.ipa"
+        env:
+          # The tests job runs them meanwhile, and the release waits for both.
+          ORCA_TESTED: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: ${{ runner.temp }}/Orca-iOS-${{ env.TAG }}-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish the release
+    needs: [check, tests, ipa]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ipa
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
-          files: ${{ runner.temp }}/Orca-iOS-${{ env.TAG }}-unsigned.ipa
+          files: Orca-iOS-${{ env.TAG }}-unsigned.ipa
           generate_release_notes: true
