@@ -290,7 +290,8 @@ extension ChatViewController {
     content.rows += model.joiningQueue.map { send in
       ChatQueueView.Row(
         id: send.id, text: BotMention.plain(send.text), images: send.attachments.count(where: { $0.kind == .image }), deletes: false,
-        isSending: send.state != .sending)
+        // On its way to the computer, which lists it before it can be sent on or changed: the row says it is waiting.
+        isSending: true)
     }
     let blocked = model.offline.first?.hold != nil
     content.rows += model.offline.enumerated().map { index, send in
