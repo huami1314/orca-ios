@@ -9,6 +9,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A Usage widget for the Home Screen, small and medium: an agent's limits, how full they are and when
+  they reset, with a button that has the computer read them again. It needs an app group from whoever
+  signs the app.
 - A space in the empty field takes the suggested prompt, as a swipe does, and the suggestion says so.
 
 ### Changed
@@ -25,6 +28,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   turn ended. They are read again.
 - A long chat could scroll up by itself a moment after it opened.
 - A message of only a file showed twice after it was sent.
+- A queued message showed no buttons and no sign of waiting until the computer had listed it. It shows
+  as on its way.
 - The model chip could overlap the words in the composer on iPhone Duo.
 
 ## [0.2.0] - 2026-12-25
