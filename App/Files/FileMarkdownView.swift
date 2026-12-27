@@ -4,8 +4,8 @@ import OrcaCore
 import UIKit
 
 /// A file drawn by MarkdownView in a scroll view: a Markdown file rendered, or source code as one
-/// highlighted block (Xcode's palette, line numbers). The text views lay out for the scroll view's width
-/// and only draw what is on screen; pictures standing on their own lines sit between them.
+/// highlighted block (Xcode's palette, line numbers). The text views lay out for the scroll view's safe
+/// width and only draw what is on screen; pictures standing on their own lines sit between them.
 final class FileMarkdownView: UIScrollView {
   /// Highlighting a very long file costs more than it reads; past this many lines code shows plain.
   static let highlightLineLimit = 4000
@@ -17,6 +17,7 @@ final class FileMarkdownView: UIScrollView {
 
   private var pieces: [UIView] = []
   private var laidOutWidth: CGFloat = 0
+  private var laidOutLeft: CGFloat = 0
   private let theme: MarkdownTheme = {
     var theme = MarkdownTheme()
     theme.fonts.code = Typography.mono(12)
@@ -95,17 +96,24 @@ final class FileMarkdownView: UIScrollView {
     return flow
   }
 
+  override func safeAreaInsetsDidChange() {
+    super.safeAreaInsetsDidChange()
+    setNeedsLayout()
+  }
+
   override func layoutSubviews() {
     super.layoutSubviews()
-    let width = bounds.width - Spacing.md * 2
-    guard width > 0, abs(width - laidOutWidth) > 0.5 else { return }
+    let left = safeAreaInsets.left + Spacing.md
+    let width = bounds.width - left - safeAreaInsets.right - Spacing.md
+    guard width > 0, abs(width - laidOutWidth) > 0.5 || left != laidOutLeft else { return }
     laidOutWidth = width
+    laidOutLeft = left
     var y = Spacing.md
     for piece in pieces {
       let height =
         (piece as? MarkdownTextView)?.boundingSize(for: width).height
         ?? (piece as? MarkdownPicturesView)?.height(for: width) ?? 0
-      piece.frame = CGRect(x: Spacing.md, y: y, width: width, height: height)
+      piece.frame = CGRect(x: left, y: y, width: width, height: height)
       y += height + Spacing.md
     }
     contentSize = CGSize(width: bounds.width, height: y - Spacing.md + Spacing.xl)

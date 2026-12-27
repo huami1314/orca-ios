@@ -693,8 +693,8 @@ final class FilePreviewViewController: UIViewController, QLPreviewControllerData
     self.view.insertSubview(view, belowSubview: dock)
     NSLayoutConstraint.activate([
       view.topAnchor.constraint(equalTo: self.view.topAnchor),
-      view.leadingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.leadingAnchor),
-      view.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor),
+      view.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
     ])
     // The editor ends at the keyboard; everything else runs under the bars.
     if mode == .editing, loaded != nil {
@@ -718,6 +718,13 @@ final class FilePreviewViewController: UIViewController, QLPreviewControllerData
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
+    // A text view wraps at its own width, under a bar at the side.
+    if let textView = content as? UITextView {
+      let left = view.safeAreaInsets.left + Spacing.md
+      let right = view.safeAreaInsets.right + Spacing.md
+      if textView.textContainerInset.left != left { textView.textContainerInset.left = left }
+      if textView.textContainerInset.right != right { textView.textContainerInset.right = right }
+    }
     guard let scroll = (content as? UIScrollView) ?? (content as? FileWebView)?.scrollView, scroll !== imageView?.superview else { return }
     let covered = bar.isHidden && floating.isHidden ? 0 : dock.bounds.height + Spacing.md
     if abs(scroll.contentInset.bottom - covered) > 0.5 {

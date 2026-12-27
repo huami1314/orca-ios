@@ -117,9 +117,8 @@ final class SessionSplit: NSObject {
     page.addChild(pane)
     pane.view.translatesAutoresizingMaskIntoConstraints = false
     page.view.insertSubview(pane.view, belowSubview: page.strip)
-    let safe = page.view.safeAreaLayoutGuide
-    let start = pane.view.leadingAnchor.constraint(equalTo: safe.leadingAnchor)
-    let end = pane.view.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
+    let start = pane.view.leadingAnchor.constraint(equalTo: page.view.leadingAnchor)
+    let end = pane.view.trailingAnchor.constraint(equalTo: page.view.trailingAnchor)
     secondLeading = start
     secondTrailing = end
     NSLayoutConstraint.activate([
@@ -250,6 +249,13 @@ final class SessionSplit: NSObject {
     return (end, end + Self.gap)
   }
 
+  /// Each pane's insets from the page's own edges: it reaches the one on its outer side, and meets the other pane at
+  /// the seam, given from the area's leading edge.
+  private func sides(end: CGFloat, start: CGFloat) -> (leading: (CGFloat, CGFloat), trailing: (CGFloat, CGFloat)) {
+    let area = area
+    return ((0, area.minX + end - page.view.bounds.width), (area.minX + start, 0))
+  }
+
   /// Call as the page lays out.
   func arrange() {
     // The drag lays the panes out itself.
@@ -260,8 +266,7 @@ final class SessionSplit: NSObject {
     let seam = seam
     var firstSides: (CGFloat, CGFloat) = (0, 0)
     if split {
-      let leading: (CGFloat, CGFloat) = (0, seam.end - area.width)
-      let trailing: (CGFloat, CGFloat) = (seam.start, 0)
+      let (leading, trailing) = sides(end: seam.end, start: seam.start)
       firstSides = secondLeads ? trailing : leading
       let secondSides = secondLeads ? leading : trailing
       set(secondLeading, secondSides.0)
@@ -310,8 +315,7 @@ final class SessionSplit: NSObject {
   /// Both panes for the line being here, while it is dragged.
   private func relay(_ line: CGFloat) {
     guard let first = page.contentSides else { return }
-    let leading: (CGFloat, CGFloat) = (0, line - Self.gap / 2 - area.width)
-    let trailing: (CGFloat, CGFloat) = (line + Self.gap / 2, 0)
+    let (leading, trailing) = sides(end: line - Self.gap / 2, start: line + Self.gap / 2)
     let (firstSides, secondSides) = secondLeads ? (trailing, leading) : (leading, trailing)
     set(secondLeading, secondSides.0)
     set(secondTrailing, secondSides.1)

@@ -59,6 +59,9 @@ final class ChatViewController: UIViewController {
   /// Many rows want measuring at once (a long chat opened, a new width): those near the reader first, the
   /// others a few a frame, so the page shows without waiting for all of them.
   private var measureLink: CADisplayLink?
+  /// The list spans the screen, so the bar's soft edge does too; its rows keep clear of a bar at the side and a list
+  /// beside the page.
+  private var rowWidth: CGFloat { max(0, collection.bounds.inset(by: collection.safeAreaInsets).width) }
   private var measuredWidth: CGFloat = 0
   /// When that width last changed: the list puts its old offset back as the columns come to rest.
   private var widthChangedAt = ContinuousClock.now - .seconds(10)
@@ -203,6 +206,8 @@ final class ChatViewController: UIViewController {
     view.addSubview(toBottom)
     view.addLayoutGuide(deck)
 
+    // The list spans the page; everything else stays clear of a bar at the side.
+    let safe = view.safeAreaLayoutGuide
     toBottomEdge = toBottom.bottomAnchor.constraint(equalTo: view.topAnchor)
     // With the keyboard up on a wide screen there is little room: the queue scrolls in what is left.
     let trayRoom = dock.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor)
@@ -211,26 +216,26 @@ final class ChatViewController: UIViewController {
       collection.topAnchor.constraint(equalTo: view.topAnchor),
       collection.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       collection.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      composer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      composer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      deck.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      deck.widthAnchor.constraint(equalTo: view.widthAnchor),
+      composer.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+      composer.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+      deck.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+      deck.widthAnchor.constraint(equalTo: safe.widthAnchor),
       deck.heightAnchor.constraint(equalToConstant: 0),
       toBottom.centerXAnchor.constraint(equalTo: composer.centerXAnchor),
       toBottom.widthAnchor.constraint(equalToConstant: 44),
       toBottom.heightAnchor.constraint(equalToConstant: 44),
       toBottomEdge,
       suggestions.bottomAnchor.constraint(equalTo: deck.bottomAnchor),
-      dock.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      quoteBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Spacing.lg),
-      quoteBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Spacing.lg),
+      dock.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+      quoteBar.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: Spacing.lg),
+      quoteBar.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -Spacing.lg),
       quoteBar.bottomAnchor.constraint(equalTo: deck.bottomAnchor, constant: -Spacing.xs),
-      trays.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      trays.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      trays.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+      trays.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
       trayRoom,
 
-      suggestions.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      suggestions.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      suggestions.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+      suggestions.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
       dim.topAnchor.constraint(equalTo: view.topAnchor),
       dim.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       dim.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -238,7 +243,7 @@ final class ChatViewController: UIViewController {
     ])
     dockAboveQuote = trays.bottomAnchor.constraint(equalTo: deck.bottomAnchor)
     dockAboveQuote?.isActive = true
-    dockStacked = [dock.leadingAnchor.constraint(equalTo: view.leadingAnchor), dock.bottomAnchor.constraint(equalTo: trays.topAnchor)]
+    dockStacked = [dock.leadingAnchor.constraint(equalTo: safe.leadingAnchor), dock.bottomAnchor.constraint(equalTo: trays.topAnchor)]
     NSLayoutConstraint.activate(dockStacked)
     view.keyboardLayoutGuide.usesBottomSafeArea = true
     creaseLayout.rest = [
@@ -429,11 +434,11 @@ final class ChatViewController: UIViewController {
       Spacing.sm
       + (creaseLayout.band.map { max(0, $0.minY - top) } ?? view.bounds.height - top - view.safeAreaInsets.bottom)
     // Rows wrap at the list's width: a new width measures them all again.
-    if collection.bounds.width != measuredWidth {
+    if rowWidth != measuredWidth {
       // Unfolding changes the width a few times over: the row read before the first is the one to come back to.
       if !isResizing { resizeAnchor = followsBottom ? nil : visibleAnchor() }
-      let scale = measuredWidth / max(1, collection.bounds.width)
-      measuredWidth = collection.bounds.width
+      let scale = measuredWidth / max(1, rowWidth)
+      measuredWidth = rowWidth
       widthChangedAt = .now
       // One line stays one line; words over several take more or fewer.
       for (line, known) in heights { guesses[line] = known.height > 48 ? max(48, known.height * scale) : known.height }
@@ -1175,7 +1180,7 @@ final class ChatViewController: UIViewController {
 
   /// Reads what each typing or streaming row on screen needs now; true when one changed.
   private func readLiveHeights() -> Bool {
-    let width = collection.bounds.width
+    let width = rowWidth
     guard width > 0 else { return false }
     var changed = false
     for (line, cell) in liveRows {
@@ -1264,7 +1269,7 @@ final class ChatViewController: UIViewController {
       NotificationCenter.default.addObserver(self, selector: #selector(liveEnded), name: SplitResize.didEnd, object: nil)
     }
     measuresLive = true
-    let width = collection.bounds.width
+    let width = rowWidth
     let lines = projection.lines
     if width > 0, let start = readerIndex, lines.indices.contains(start) {
       let room = collection.bounds.height
@@ -1300,7 +1305,7 @@ final class ChatViewController: UIViewController {
 
   /// With many rows to measure, measures the screens around the reader now and leaves the rest for later.
   private func measureNear(_ index: Int? = nil) {
-    let width = collection.bounds.width
+    let width = rowWidth
     let lines = projection.lines
     guard width > 0, measureLink != nil || lines.lazy.filter({ self.heights[$0] == nil }).prefix(40).count == 40,
       let start = index ?? readerIndex
@@ -1323,21 +1328,24 @@ final class ChatViewController: UIViewController {
     guard view.window != nil else { return stopMeasuring() }
     // The columns are still moving: their frames come first.
     guard widthChangedAt.duration(to: .now) > .milliseconds(600), presentedViewController?.isBeingPresented != true else { return }
-    let width = collection.bounds.width
+    let width = rowWidth
     let lines = projection.lines
     guard width > 0, !lines.isEmpty else { return stopMeasuring() }
     let anchor = visibleAnchor()
     let start = anchor.flatMap { lineIndex[$0.line] } ?? lines.count - 1
     let until = CACurrentMediaTime() + 0.004
     var above: CGFloat = 0
+    var below: CGFloat = 0
     var changed = false
     // Outwards from the reader, one row each way.
     var up = start - 1
     var down = start
     while up >= 0 || down < lines.count, CACurrentMediaTime() < until {
       if down < lines.count {
-        if heights[lines[down]] == nil {
-          _ = measure(lines[down], width)
+        let line = lines[down]
+        if heights[line] == nil {
+          let guess = guesses[line] ?? Self.guess
+          below += measure(line, width) - guess
           changed = true
         }
         down += 1
@@ -1356,8 +1364,10 @@ final class ChatViewController: UIViewController {
     if changed {
       let context = UICollectionViewFlowLayoutInvalidationContext()
       context.invalidateFlowLayoutDelegateMetrics = true
-      // Moves with the rows above the reader, so nothing on screen does.
+      // Moves with the rows above the reader, so nothing on screen does. The height goes along: past the old end, the
+      // offset would be pulled back for a moment, and the blur under the top bar would flash.
       context.contentOffsetAdjustment = CGPoint(x: 0, y: above)
+      context.contentSizeAdjustment = CGSize(width: 0, height: above + below)
       collection.collectionViewLayout.invalidateLayout(with: context)
       collection.layoutIfNeeded()
       stopSystemScroll()
@@ -1720,8 +1730,8 @@ final class ChatViewController: UIViewController {
     panel.view.translatesAutoresizingMaskIntoConstraints = false
     card.addSubview(panel.view)
     let open = [
-      card.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Spacing.sm),
-      card.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Spacing.sm),
+      card.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: Spacing.sm),
+      card.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -Spacing.sm),
       card.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
       card.heightAnchor.constraint(equalTo: view.heightAnchor, multiplier: 0.5),
     ]
@@ -1729,7 +1739,7 @@ final class ChatViewController: UIViewController {
     NSLayoutConstraint.activate([
       panel.view.leadingAnchor.constraint(equalTo: card.leadingAnchor),
       panel.view.bottomAnchor.constraint(equalTo: card.bottomAnchor),
-      panel.view.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -Spacing.sm * 2),
+      panel.view.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, constant: -Spacing.sm * 2),
       panel.view.heightAnchor.constraint(equalTo: view.heightAnchor, multiplier: 0.5),
     ])
     panel.didMove(toParent: self)
@@ -1811,6 +1821,7 @@ final class ChatViewController: UIViewController {
     flow.minimumLineSpacing = 0
     flow.minimumInteritemSpacing = 0
     flow.estimatedItemSize = .zero
+    flow.sectionInsetReference = .fromSafeArea
     return flow
   }
 
@@ -1910,7 +1921,7 @@ final class ChatViewController: UIViewController {
           let images = measuring ? Self.blankImages(message.imagePaths.count) : self.imageSources(message.imagePaths)
           view.show(
             text: message.text, images: images, drawn: message.imagePaths, at: item.observedAt, sending: false, marks: self.marks(item, message),
-            width: self.collection.bounds.width, open: self.openUserMessages.contains(id), whole: self.model.wholeState(id))
+            width: self.rowWidth, open: self.openUserMessages.contains(id), whole: self.model.wholeState(id))
           view.onFold = { [weak self] in self?.toggleFold(id) }
           view.onEarlier = { [weak self] in self?.openEarlier(message.asker, at: item.observedAt) }
           view.onOpenURL = { [weak self] url in self?.open(url) }
@@ -1929,7 +1940,7 @@ final class ChatViewController: UIViewController {
             text: send.text, images: Self.localImages(send.attachments),
             files: send.attachments.filter { $0.kind == .file }.map(\.name), at: nil, sending: true,
             notice: stuck ? String(localized: "session.structuredSendDelivery.messageNotSent", defaultValue: "Message not sent") : nil,
-            width: self.collection.bounds.width, open: self.openUserMessages.contains(id))
+            width: self.rowWidth, open: self.openUserMessages.contains(id))
           view.onFold = { [weak self] in self?.toggleFold(id) }
           view.moreActions = nil
           view.onOpenImage = { [weak self] index in self?.openPendingImage(send, index: index) }
@@ -1955,7 +1966,7 @@ final class ChatViewController: UIViewController {
     let document = registration(ChatDocumentView.init) { [weak self] view, line, _ in
       guard let self, case .document(let id) = line, let item = self.projection.items[id], let notice = item.notice else { return }
       view.onOpenURL = { [weak self] url in self?.open(url) }
-      view.show(notice.text, isPlan: notice.look == .plan, id: id, width: self.collection.bounds.width)
+      view.show(notice.text, isPlan: notice.look == .plan, id: id, width: self.rowWidth)
     }
     let older = registration(OlderRowView.init) { [weak self] view, _, measuring in
       view.show(self?.model.olderFailure, animated: !measuring)
@@ -1984,7 +1995,7 @@ final class ChatViewController: UIViewController {
       view.services = self.answerServices
       if measuring {
         view.measures = true
-        view.show(markdown: text, id: id, at: item.observedAt, streaming: streaming, width: self.collection.bounds.width, whole: whole)
+        view.show(markdown: text, id: id, at: item.observedAt, streaming: streaming, width: self.rowWidth, whole: whole)
         return
       }
       // A reply arriving now types out; one already read when the chat opened just shows.
@@ -1994,7 +2005,7 @@ final class ChatViewController: UIViewController {
         self?.settledAnswers.insert(id)
         self?.buzzIfDone()
       }
-      view.show(markdown: text, id: id, at: item.observedAt, streaming: streaming, width: self.collection.bounds.width, whole: whole)
+      view.show(markdown: text, id: id, at: item.observedAt, streaming: streaming, width: self.rowWidth, whole: whole)
       if !streaming, !view.isRevealing { self.settledAnswers.insert(id) }
       view.onHeightChange = { [weak self] in self?.rowGrew() }
       view.onOpenURL = { [weak self] url in self?.open(url) }
@@ -2017,7 +2028,7 @@ final class ChatViewController: UIViewController {
       view.onOpenPath = { [weak self] in self?.openPath($0) }
       view.onQuote = self.readOnly ? nil : { [weak self] in self?.quote($0) }
       view.links = self.fileLinks
-      view.show(message.text, id: id, streaming: message.isStreaming, measuring: measuring, width: self.collection.bounds.width)
+      view.show(message.text, id: id, streaming: message.isStreaming, measuring: measuring, width: self.rowWidth)
     }
     let files = registration(ChangedFilesView.init) { [weak self] view, line, _ in
       guard let self, case .files(let key) = line, let list = self.projection.files[key] else { return }
@@ -2523,7 +2534,7 @@ extension ChatViewController: UICollectionViewDelegateFlowLayout {
   func collectionView(
     _ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath
   ) -> CGSize {
-    let width = collectionView.bounds.width
+    let width = rowWidth
     guard width > 0, let line = dataSource.itemIdentifier(for: indexPath) else { return CGSize(width: max(width, 1), height: 1) }
     if let known = heights[line] { return CGSize(width: width, height: known.height) }
     if measureLink != nil || measuresLive { return CGSize(width: width, height: guesses[line] ?? Self.guess) }

@@ -466,9 +466,9 @@ final class ListNavigationController: UINavigationController, UINavigationContro
 
   /// `hidesBottomBarWhenPushed` reaches the tab bar only from a stack directly inside it; with the columns between
   /// them, the stack says so itself. Side by side the list stays on screen, and so do the tabs.
-  func updateTabBar(animated: Bool) {
+  func updateTabBar(animated: Bool, pushing page: UIViewController? = nil) {
     guard let tabBarController, let columns, tabBarController.selectedViewController === columns else { return }
-    let folded = columns.foldedStack ?? (columns.isCollapsed ? viewControllers : [])
+    let folded = columns.foldedStack ?? (columns.isCollapsed ? viewControllers + [page].compactMap(\.self) : [])
     let hidden = folded.dropFirst().contains(where: \.hidesBottomBarWhenPushed)
     if tabBarController.isTabBarHidden != hidden { tabBarController.setTabBarHidden(hidden, animated: animated) }
   }
@@ -483,6 +483,9 @@ final class ListNavigationController: UINavigationController, UINavigationContro
       columns.showDetail(viewController)
       return
     }
+    // The tabs leave before the push begins: leaving during it, they take away the blur under the page's top bar
+    // until the push ends.
+    updateTabBar(animated: animated, pushing: viewController)
     super.pushViewController(viewController, animated: animated)
   }
 

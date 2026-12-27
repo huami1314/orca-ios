@@ -192,7 +192,11 @@ private final class TightTyping {
 @MainActor
 final class CreaseImmersion {
   private(set) var isOn = false
+  /// The bars are away: they follow `isOn` a turn later.
+  private var isApplied = false
   private var keepsBars = false
+  /// The keys are on their way out, still in the way as far as a layout can tell.
+  private var keysLeave = false
   private weak var page: UIViewController?
   private lazy var restore: UIButton = {
     var configuration = UIButton.Configuration.glass()
@@ -242,18 +246,33 @@ final class CreaseImmersion {
     for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidShowNotification, UIResponder.keyboardDidHideNotification] {
       observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
         MainActor.assumeIsolated {
+          self?.keysLeave = false
           guard let view = self?.page?.viewIfLoaded else { return }
           view.setNeedsLayout()
         }
       })
     }
+    observers.append(NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.leaveWithKeys() }
+    })
+  }
+
+  /// The bars come back as the keys start to leave, before the list moves with them: once it moves, their soft edge
+  /// is placed for where the list was or will be, and drifts over the words until it comes to rest.
+  private func leaveWithKeys() {
+    guard isApplied, let page else { return }
+    keysLeave = true
+    isOn = false
+    let root = stack?.view ?? page.view
+    apply(false, animated: true)
+    UIView.performWithoutAnimation { root?.layoutIfNeeded() }
   }
 
   /// Call as the page lays out.
   func update(_ page: UIViewController) {
     self.page = page
     watchKeyboard()
-    let typing = page.view.typingCrease != nil || page.view.isTightForTyping
+    let typing = !keysLeave && (page.view.typingCrease != nil || page.view.isTightForTyping)
     if !typing { keepsBars = false }
     set(typing && !keepsBars && Self.holds == 0 && page.navigationController?.topViewController === page)
   }
@@ -273,7 +292,7 @@ final class CreaseImmersion {
     guard on != isOn, page != nil || !on else { return }
     isOn = on
     // Not from inside the layout pass that asked.
-    DispatchQueue.main.async { [self] in if isOn == on { apply(on, animated: true) } }
+    DispatchQueue.main.async { [self] in if isOn == on, isApplied != on { apply(on, animated: true) } }
   }
 
   /// The stack whose bar is away.
@@ -282,6 +301,7 @@ final class CreaseImmersion {
   private func apply(_ on: Bool, animated: Bool) {
     if on {
       guard let page else { return }
+      isApplied = true
       page.view.addSubview(restore)
       NSLayoutConstraint.activate([
         restore.leadingAnchor.constraint(equalTo: page.view.safeAreaLayoutGuide.leadingAnchor, constant: Spacing.md),
@@ -292,6 +312,7 @@ final class CreaseImmersion {
       stack = page.navigationController
       stack?.setNavigationBarHidden(true, animated: animated)
     } else {
+      isApplied = false
       restore.removeFromSuperview()
       stack?.setNavigationBarHidden(false, animated: animated)
       if !animated { stack?.navigationBar.layer.removeAllAnimations() }

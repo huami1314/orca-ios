@@ -8,7 +8,7 @@ final class SessionViewController: UIViewController, DetailPage {
   let worktreeId: String
   let strip = SessionTabStrip()
   let content = UIView()
-  /// Over the picture in picture window's source, which lies at the very back and spans the screen: `content` stops
+  /// Over the picture in picture window's source, which lies at the very back and spans the screen: all but a chat stops
   /// at the column the system keeps at the side of a folded phone, and the source would show there.
   private let backdrop = UIView()
   private let stripEdge = UIScrollEdgeElementContainerInteraction()
@@ -179,8 +179,8 @@ final class SessionViewController: UIViewController, DetailPage {
     immersion.onChange = { [weak self] on in self?.showStrip(!on) }
     let sides = (
       // Beside a list the page still spans the screen, under it and under the bar at the side.
-      leading: content.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-      trailing: content.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
+      leading: content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      trailing: content.trailingAnchor.constraint(equalTo: view.trailingAnchor)
     )
     contentSides = sides
     NSLayoutConstraint.activate([
@@ -933,10 +933,13 @@ final class SessionViewController: UIViewController, DetailPage {
     content.addSubview(next.view)
     next.view.translatesAutoresizingMaskIntoConstraints = false
     let chat = (next as? ChatViewController)?.edgeScrollView
+    // A chat runs under the bar, whose soft edge is only as wide as the list below it.
+    let leading = chat != nil ? content.leadingAnchor : content.safeAreaLayoutGuide.leadingAnchor
+    let trailing = chat != nil ? content.trailingAnchor : content.safeAreaLayoutGuide.trailingAnchor
     NSLayoutConstraint.activate([
       next.view.topAnchor.constraint(equalTo: chat != nil ? content.topAnchor : strip.bottomAnchor),
-      next.view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-      next.view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+      next.view.leadingAnchor.constraint(equalTo: leading),
+      next.view.trailingAnchor.constraint(equalTo: trailing),
     ])
     pageBottom = next.view.bottomAnchor.constraint(equalTo: content.bottomAnchor)
     pageBottom?.isActive = true
